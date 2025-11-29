@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>আমার অর্ডারসমূহ 🌿 GreenNest</title>
+<style>
+body { font-family:'Poppins', sans-serif; margin:0; background: #f0f8f5; color:#333; }
+header { background: linear-gradient(90deg,#00BFA6,#00C897,#00E7B0); padding:15px 30px; display:flex; justify-content: space-between; align-items:center; }
+.nav a { color:white; text-decoration:none; margin:0 15px; font-weight:600; }
+.nav a:hover, .nav a.active { text-decoration:underline; }
+#logoutBtn { background:white; color:#00BFA6; border:none; border-radius:20px; padding:8px 18px; font-weight:600; cursor:pointer; }
+
+.orders-container { max-width:900px; margin:40px auto; background:white; border-radius:20px; padding:30px; box-shadow:0 10px 25px rgba(0,0,0,0.1); }
+.orders-container h2 { text-align:center; margin-bottom:20px; color:#00BFA6; }
+.order-card { border:1px solid #B2DFDB; border-radius:15px; padding:15px; margin-bottom:15px; }
+.order-card button { background:linear-gradient(90deg,#00BFA6,#00E7B0); color:white; border:none; border-radius:10px; padding:5px 10px; cursor:pointer; }
+</style>
+</head>
+<body>
+
+
+
+
+
+
+
+
+
+
+
+
+<header>
+  <nav class="nav" style="display: flex; align-items: center; gap: 30px;">
+    <a href="index.html">হোম</a>
+    <a href="./shop.html" class="active">গাছ কিনুন</a>
+    <a href="./categories.html">গাছের ধরন</a>
+    <a href="./care.html">পরিচর্যা পরামর্শ</a>
+    <a href="./about.html">আমাদের সম্পর্কে</a>
+    <a href="./contact.html">যোগাযোগ করুন</a>
+    <a href="./profile.html">প্রোফাইল</a>
+    <a href="./cart.html">আমার কার্ট</a>
+    <button id="logoutBtn" 
+      style="background-color: #ff4d4d; color: white; 
+             padding: 10px 20px; border: none; 
+             border-radius: 5px; cursor: pointer; 
+             font-size: 16px; transition: background-color 0.3s;">
+      লগ আউট
+    </button>
+  </nav>
+</header>
+
+
+
+
+
+
+
+
+
+
+<div class="orders-container">
+<h2>আমার অর্ডারসমূহ</h2>
+<div id="ordersList">
+<!-- অর্ডারসমূহ এখানে লোড হবে -->
+</div>
+</div>
+
+<script>
+const BACKEND="http://127.0.0.1:5000";
+
+// বাংলা সংখ্যা ফাংশন
+function toBanglaNumber(str){
+  const bnNums = ['০','১','২','৩','৪','৫','৬','৭','৮','৯'];
+  return str.toString().replace(/\d/g, d => bnNums[d]);
+}
+
+// সেশন চেক
+async function checkSession(){
+  try {
+    const res = await fetch(`${BACKEND}/check-session`, { credentials:"include" });
+    const data = await res.json();
+    if(!data.loggedIn) {
+      window.location.href="login.html";
+      return false;
+    }
+    return true;
+  } catch(err) {
+    console.error("Session check error:", err);
+    window.location.href="login.html";
+    return false;
+  }
+}
+
+// Page load - check session first
+window.addEventListener("DOMContentLoaded", async () => {
+  const isLoggedIn = await checkSession();
+  if(isLoggedIn) {
+    loadOrders();
+    // প্রতি ৫ সেকেন্ডে নতুন অর্ডার চেক
+    setInterval(loadOrders, 5000);
+  }
+});
+
+// লগআউট
+document.getElementById("logoutBtn").addEventListener("click", async()=>{
+  try {
+    const res = await fetch(`${BACKEND}/logout`, { 
+      method:"POST", 
+      credentials:"include",
+      headers:{"Content-Type":"application/json"}
+    });
+    const data = await res.json();
+    if(data.success) window.location.href="login.html";
+    else alert("লগ আউট ব্যর্থ হয়েছে।");
+  } catch(err) {
+    console.error("Logout error:", err);
+    alert("Logout error!");
+  }
+});
+
+// LOAD ORDERS
+async function loadOrders(){
+  try {
+    const res = await fetch(`${BACKEND}/get-my-orders`, { credentials:"include" });
+    const data = await res.json();
+    const container = document.getElementById("ordersList");
+    
+    if(!container) {
+      console.error("Container not found");
+      return;
+    }
+    
+    container.innerHTML = "";
+
+    if(data.success && data.orders && data.orders.length > 0){
+      data.orders.forEach(order => {
+        const statusClass = order.status.toLowerCase();
+        const statusText = {
+          'pending': 'অপেক্ষমাণ',
+          'paid': 'পেমেন্ট করা হয়েছে',
+          'processing': 'প্রসেসিং',
+          'shipped': 'পাঠানো হয়েছে',
+          'delivered': 'ডেলিভারি হয়েছে',
+          'cancelled': 'বাতিল'
+        }[order.status] || order.status;
+
+        const itemsHtml = (order.items || []).map(item => `
+          <div>• ${item.name} - ${item.quantity}টি × ৳${item.price}</div>
+        `).join('');
+
+        const orderCard = document.createElement('div');
+        orderCard.className = 'order-card';
+        orderCard.innerHTML = `
+          <div style="display:flex; justify-content:space-between;">
+            <span><strong>অর্ডার আইডি: ${order._id}</strong></span>
+            <span class="status ${statusClass}">${statusText}</span>
+          </div>
+          <div>${itemsHtml}</div>
+          <div>📍 ঠিকানা: ${order.shippingAddress || 'N/A'}</div>
+          <div>📞 ফোন: ${order.shippingPhone || 'N/A'}</div>
+          <div><strong>মোট: ৳${order.totalAmount || 0}</strong></div>
+          <div style="font-size:0.85rem; color:#777;">📅 ${new Date(order.createdAt).toLocaleDateString('bn-BD')}</div>
+        `;
+        container.appendChild(orderCard);
+      });
+    } else {
+      container.innerHTML = "<p>আপনার কোন অর্ডার নেই।</p>";
+      if(!data.success) {
+        console.error("Orders fetch failed:", data.message);
+      }
+    }
+  } catch(err){
+    console.error("Load orders error:", err);
+    const container = document.getElementById("ordersList");
+    if(container) {
+      container.innerHTML = "<p>অর্ডার লোড করতে সমস্যা হয়েছে।</p>";
+    }
+  }
+}
+
+// অর্ডার বাতিল
+async function cancelOrder(orderId){
+  if(!confirm("আপনি কি সত্যিই এই অর্ডার বাতিল করতে চান?")) return;
+  const res = await fetch(`${BACKEND}/cancel-order/${orderId}`, { method:"POST", credentials:"include" });
+  const data = await res.json();
+  if(data.success){ 
+    alert("অর্ডার বাতিল করা হয়েছে!");
+    loadOrders();  // বাতিল করার পরে পুনরায় লোড
+  } 
+  else alert("অর্ডার বাতিল করতে ব্যর্থ হয়েছে।");
+}
+</script>
+
+</body>
+</html>
